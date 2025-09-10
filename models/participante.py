@@ -3,6 +3,7 @@ from sqlalchemy.orm import relationship
 from datetime import datetime
 import re
 from models.base import Base
+from werkzeug.security import generate_password_hash, check_password_hash
 
 class Participante(Base):
     __tablename__ = "participantes"
@@ -13,15 +14,25 @@ class Participante(Base):
     nome = Column(String(100), nullable=False)
     email = Column(String(100), unique=True, nullable=False, index=True)
     data_nascimento = Column(DateTime, nullable=False)
+    password_hash = Column(String(128), nullable=False)
+    role = Column(String(20), nullable=False, default='user')
     
     # Relacionamentos
     lances = relationship("Lance", back_populates="participante")
     
-    def __init__(self, cpf: str, nome: str, email: str, data_nascimento: datetime):
+    def __init__(self, cpf: str, nome: str, email: str, data_nascimento: datetime, password: str, role: str = 'user'):
         self.cpf = self._validar_cpf(cpf)
         self.nome = nome
         self.email = self._validar_email(email)
         self.data_nascimento = data_nascimento
+        self.set_password(password)
+        self.role = role
+    
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
     
     def _validar_cpf(self, cpf: str) -> str:
         """Validação do CPF no formato 123.456.789-00"""

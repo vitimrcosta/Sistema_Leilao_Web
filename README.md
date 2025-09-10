@@ -6,15 +6,17 @@ Este é um projeto de sistema de controle de leilões, desenvolvido como parte d
 
 ## 📌 Funcionalidades Implementadas
 
-- ✅ **Gestão de Participantes**: Cadastro com validação rigorosa de CPF e e-mail
-- ✅ **Controle de Leilões**: Estados automáticos (INATIVO → ABERTO → FINALIZADO/EXPIRADO)
-- ✅ **Sistema de Lances**: Validação de valores mínimos e lances consecutivos
+- ✅ **Gestão de Participantes**: Cadastro com validação rigorosa de CPF e e-mail, **adição e edição de participantes por administradores**.
+- ✅ **Controle de Leilões**: Estados automáticos (INATIVO → ABERTO → FINALIZADO/EXPIRADO), **abertura e finalização automática por agendamento**, **edição de leilões em qualquer status (com aviso)**, **mudança de status manual por administradores**.
+- ✅ **Sistema de Lances**: Validação de valores mínimos e lances consecutivos, **administradores podem visualizar todos os lances e remover lances específicos**.
 - ✅ **Filtros Avançados**: Busca por estado, data e período específico
-- ✅ **Notificações Inteligentes**: Serviço de e-mail com múltiplos modos de operação
+- ✅ **Notificações Inteligentes**: Serviço de e-mail com múltiplos modos de operação, **template de e-mail aprimorado com imagem do item leiloado**.
 - ✅ **Gerenciamento Completo**: Edição e remoção seguindo regras de negócio
 - ✅ **Persistência de Dados**: Utilização de SQLite com SQLAlchemy
 - ✅ **Cobertura de Testes**: Unitários, de integração e E2E com 100% de cobertura
 - ✅ **Testes E2E**: Cenários de ponta-a-ponta com BDD (pytest-bdd)
+- ✅ **Upload de Imagens para Itens**: Permite adicionar imagens aos leilões, exibidas na listagem e detalhes.
+- ✅ **Gerenciamento de Perfil do Usuário**: Usuários podem editar suas próprias informações (nome, e-mail, CPF, data de nascimento) e alterar a senha.
 
 ---
 
@@ -49,15 +51,45 @@ Sistema de Leilões/
 │   │   ├── test_leilao.py
 │   │   ├── test_main_block.py
 │   │   ├── test_models_coverage.py
-│   │   └── test_participante.py
+│   │   ├── test_main_block.py
+│   ├── test_models_coverage.py
+│   ├── test_participante.py
+│   └── test_email_service.py
 │   └── conftest.py                 # Configurações globais para os testes
 │
+├── templates/
+│   ├── base.html                   # Template base para todas as páginas
+│   ├── editar_leilao.html          # Formulário de edição de leilão
+│   ├── editar_participante.html    # Formulário de edição de participante
+│   ├── email_template.html         # Template para e-mails de notificação
+│   ├── index.html                  # Página inicial com lista de leilões
+│   ├── leilao.html                 # Página de detalhes do leilão
+│   ├── login.html                  # Formulário de login
+│   ├── logo.png                    # Logo do sistema
+│   ├── meus_lances.html            # Lances do usuário logado
+│   ├── participantes.html          # Lista de participantes (admin)
+│   ├── perfil.html                 # Perfil do usuário para edição
+│   └── registrar_participante.html # Formulário de registro de novo participante
+│
+├── static/
+│   └── uploads/                    # Pasta para imagens de leilões (inclui default.svg como placeholder)
+│       └── default.svg             # Imagem padrão para leilões sem foto
 ├── .env                           # Configurações do ambiente
 ├── .gitignore                     # Arquivos ignorados pelo Git
 ├── leilao.db                      # Banco de dados SQLite
 ├── README.md                      # Documentação do projeto
 └── requirements.txt               # Arquivo de instalação das dependencias
 ```
+
+---
+
+## 🎨 Interface do Usuário (UI/UX)
+
+O sistema de leilões oferece uma interface de usuário intuitiva e responsiva, desenvolvida com as seguintes tecnologias:
+
+- **Flask Templating (Jinja2)**: Utilizado para renderizar as páginas HTML dinamicamente, integrando dados do backend com o frontend.
+- **Bootstrap 5**: Framework CSS moderno para garantir um design responsivo, consistente e visualmente agradável em diferentes dispositivos.
+- **Flask-SocketIO**: Permite a comunicação em tempo real entre o servidor e os clientes, essencial para atualizações instantâneas de lances e status de leilões.
 
 ---
 
@@ -81,7 +113,7 @@ SMTP_SERVER=smtp.gmail.com
 SMTP_PORT=587
 
 # Modo de operação do sistema de e-mail
-EMAIL_MODE=test  # production | development | test | auto
+EMAIL_MODE=production  # production | development | test | auto
 ```
 
 ### 🎯 Modos de Operação do E-mail
@@ -104,6 +136,10 @@ TIMEZONE=America/Sao_Paulo
 # Testes
 TEST_EMAIL=teste@exemplo.com
 TEST_SIMULATE_EMAIL_FAILURES=false
+
+# Configuração do servidor para geração de URLs externas (necessário para e-mails)
+SERVER_NAME=127.0.0.1:5000 # Altere para o domínio real em produção
+PREFERRED_URL_SCHEME=http # Use 'https' em produção
 ```
 
 ### 🔐 Configuração do Gmail
@@ -143,17 +179,22 @@ O projeto implementa uma **estratégia de testes abrangente** com duas camadas:
 - ✅ Validação de CPF no formato correto (123.456.789-00)
 - ✅ Validação de e-mail com formato válido
 - ✅ Prevenção de remoção quando há lances associados
+- ✅ **Adição e edição de participantes por administradores**
 
 **Leilões:**
 - ✅ Transições de estado respeitando regras temporais
 - ✅ Abertura apenas após data de início
 - ✅ Finalização automática com envio de e-mail
 - ✅ Expiração quando não há lances
+- ✅ **Edição de leilões em qualquer status (com aviso)**
+- ✅ **Mudança de status manual por administradores**
+- ✅ **Upload e exibição de imagens para itens**
 
 **Lances:**
 - ✅ Validação de valor mínimo
 - ✅ Incremento obrigatório sobre lance anterior
 - ✅ Prevenção de lances consecutivos do mesmo participante
+- ✅ **Administradores podem visualizar todos os lances e remover lances específicos**
 
 **Gerenciamento:**
 - ✅ Filtros por estado e período
@@ -226,7 +267,7 @@ pytest --cov=models --cov=services --cov-report=html
 ### 📦 Modelos de Domínio
 - **`Lance`**: Valor, participante, leilão e timestamp
 - **`Participante`**: CPF, nome, e-mail com validações
-- **`Leilao`**: Estados, datas, lances e regras de transição
+- **`Leilao`**: Estados, datas, lances e regras de transição, **com suporte a imagens**
 - **`GerenciadorLeiloes`**: Operações CRUD e filtros
 
 ### 🔧 Serviços
@@ -235,11 +276,12 @@ pytest --cov=models --cov=services --cov-report=html
   - Múltiplos modos de operação
   - Tratamento robusto de erros
   - Logs detalhados para debug
+  - **Envio de imagens incorporadas em e-mails**
 
 ### 🗄️ Banco de Dados
 - **`SQLAlchemy`**: ORM para mapeamento objeto-relacional
 - **`SQLite`**: Banco de dados leve e sem servidor
-- **`Session`**: Gerenciamento de transações
+- **`Session`**: Gerenciamento de transações, **com pool de conexões otimizado**
 
 ### 📊 Estados do Leilão
 ```
@@ -267,6 +309,14 @@ INATIVO → ABERTO → FINALIZADO
 - **Fixtures**: Dados padronizados para testes
 - **Parametrização**: Múltiplos cenários automatizados
 
+### ⏰ Agendamento de Tarefas
+- **`APScheduler`**: Para automação de transições de estado de leilões (abertura e finalização).
+- **Execução em segundo plano**: Garante que as ações ocorram no tempo certo, independentemente da interação do usuário.
+
+### 🗄️ Gerenciamento de Conexões
+- **Pool de Conexões SQLAlchemy**: Configurado para otimizar o uso de recursos e evitar esgotamento de conexões.
+- **Fechamento explícito de sessões**: Garante a liberação de recursos após cada operação.
+
 ---
 
 ## 🎓 Objetivo Acadêmico
@@ -283,7 +333,7 @@ Este sistema foi desenvolvido para demonstrar:
 
 ## 👥 Equipe de Desenvolvimento
 
-Desenvolvido por **Victor, Roberta e Luiz**.
+Desenvolvido por **Victor Rocha Costa**.
 
 📧 Para dúvidas ou sugestões: **victor.rcosta@outlook.com**
 

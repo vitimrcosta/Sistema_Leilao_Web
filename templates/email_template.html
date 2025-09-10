@@ -3,39 +3,101 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Email de Vencedor do Leilão</title>
+    <title>Notificação do Sistema de Leilões</title>
     <style>
         body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f4f4;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+            background-color: #f8f9fa;
             margin: 0;
             padding: 0;
+            -webkit-text-size-adjust: 100%;
+            -ms-text-size-adjust: 100%;
+            width: 100% !important;
         }
         .container {
-            width: 100%;
             max-width: 600px;
-            margin: 0 auto;
+            margin: 20px auto;
             background-color: #ffffff;
-            padding: 20px;
-            border-radius: 10px;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            border: 1px solid #e9ecef;
         }
         .header {
+            background-color: #343a40;
+            color: #ffffff;
+            padding: 20px;
             text-align: center;
-            padding-bottom: 20px;
+            border-top-left-radius: 8px;
+            border-top-right-radius: 8px;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 600;
         }
         .header img {
-            max-width: 150px;
+            max-width: 100px; /* Diminuir o tamanho máximo do logo */
+            height: auto;
+            margin-bottom: 10px;
         }
         .content {
-            font-size: 16px;
+            padding: 30px;
+            color: #343a40;
             line-height: 1.6;
+            font-size: 16px;
+        }
+        .content h2 {
+            color: #007bff;
+            font-size: 22px;
+            margin-top: 0;
+            margin-bottom: 15px;
+        }
+        .item-image {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .item-image img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        .highlight {
+            background-color: #e9ecef;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 20px;
+            margin-bottom: 20px;
+            border-left: 5px solid #007bff;
+        }
+        .highlight p {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 500;
         }
         .footer {
+            background-color: #f1f1f1;
+            color: #6c757d;
+            padding: 20px;
             text-align: center;
             font-size: 12px;
-            color: #888888;
-            padding-top: 20px;
+            border-bottom-left-radius: 8px;
+            border-bottom-right-radius: 8px;
+            border-top: 1px solid #e9ecef;
+        }
+        .button {
+            display: inline-block;
+            background-color: #007bff;
+            color: #ffffff !important;
+            padding: 10px 20px;
+            border-radius: 5px;
+            text-decoration: none;
+            font-weight: bold;
+            margin-top: 20px;
+        }
+        .button:hover {
+            background-color: #0056b3;
         }
     </style>
 </head>
@@ -43,15 +105,33 @@
     <div class="container">
         <div class="header">
             <img src="cid:logo" alt="Logo do Sistema de Leilões">
-            <h1>Parabéns, {{ nome_vencedor }}!</h1>
+            <h1>Sistema de Leilões</h1>
         </div>
         <div class="content">
-            <p>Você venceu o leilão do item <strong>{{ nome_item }}</strong> com um lance de <strong>R$ {{ valor_lance }}</strong>.</p>
-            <p>Em breve, entraremos em contato para combinar os detalhes de pagamento e entrega.</p>
-            <p>Obrigado por participar!</p>
+            <h2>Parabéns, {{ nome_vencedor }}!</h2>
+            <p>Temos uma excelente notícia para você!</p>
+            
+            <div class="item-image">
+                <img src="cid:item_image" alt="Imagem do Leilão: {{ nome_item }}">
+            </div>
+
+            <p>Você foi o grande vencedor do leilão do item:</p>
+            <h3>{{ nome_item }}</h3>
+            
+            <div class="highlight">
+                <p>Com o lance final de: <strong>R$ {{ valor_lance }}</strong></p>
+            </div>
+            
+            <p>Em breve, nossa equipe entrará em contato com você para combinar os detalhes de pagamento e a entrega do seu item.</p>
+            <p>Agradecemos imensamente a sua participação e confiança em nosso sistema.</p>
+            
+            <p style="text-align: center;">
+                <a href="{{ url_for('index', _external=True) }}" class="button">Acessar o Sistema</a>
+            </p>
         </div>
         <div class="footer">
             <p>&copy; {{ ano }} Sistema de Leilões. Todos os direitos reservados.</p>
+            <p>Este é um e-mail automático, por favor, não responda.</p>
         </div>
     </div>
 </body>

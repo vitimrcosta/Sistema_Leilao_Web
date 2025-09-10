@@ -28,13 +28,14 @@ class EmailService:
     - AUTO: Detecta automaticamente o melhor modo
     """
     
-    def __init__(self, modo: Optional[str] = None):
+    def __init__(self, modo: Optional[str] = None, url_for_func=None):
         """
         Inicializa o serviço de email
         
         Args:
             modo: 'production', 'development', 'test', 'auto' ou None
         """
+        self.url_for_func = url_for_func
         # Carregar configurações do .env
         self.smtp_server = os.getenv("SMTP_SERVER", "smtp.gmail.com")
         self.smtp_port = int(os.getenv("SMTP_PORT", "587"))
@@ -108,7 +109,7 @@ class EmailService:
                 "EMAIL_PASSWORD=sua_senha_de_app"
             )
     
-    def enviar(self, destinatario: str, assunto: str, template: str, dados: Dict[str, Any]) -> Dict[str, Any]:
+    def enviar(self, destinatario: str, assunto: str, template: str, dados: Dict[str, Any], imagem_anexo_path: Optional[str] = None) -> Dict[str, Any]:
         """
         Envia email (comportamento varia por modo)
         
@@ -117,6 +118,7 @@ class EmailService:
             assunto: Assunto do email
             template: Nome do arquivo de template HTML
             dados: Dicionário com dados para o template
+            imagem_anexo_path: Caminho absoluto para a imagem a ser anexada e exibida no email
             
         Returns:
             Dict com informações do resultado
@@ -130,14 +132,15 @@ class EmailService:
         }
         
         try:
-            mensagem_html = self.jinja_env.get_template(template).render(dados)
+            # Renderizar o template com os dados e a função url_for
+            mensagem_html = self.jinja_env.get_template(template).render(dados, url_for=self.url_for_func)
             
             if self.modo == 'test':
-                resultado.update(self._enviar_teste(destinatario, assunto, mensagem_html))
+                resultado.update(self._enviar_teste(destinatario, assunto, mensagem_html, imagem_anexo_path))
             elif self.modo == 'development':
-                resultado.update(self._enviar_desenvolvimento(destinatario, assunto, mensagem_html))
+                resultado.update(self._enviar_desenvolvimento(destinatario, assunto, mensagem_html, imagem_anexo_path))
             else:  # production
-                resultado.update(self._enviar_producao(destinatario, assunto, mensagem_html))
+                resultado.update(self._enviar_producao(destinatario, assunto, mensagem_html, imagem_anexo_path))
             
             if resultado['sucesso']:
                 self.emails_enviados += 1
@@ -154,7 +157,7 @@ class EmailService:
         
         return resultado
     
-    def _enviar_teste(self, destinatario: str, assunto: str, mensagem_html: str) -> Dict[str, Any]:
+    def _enviar_teste(self, destinatario: str, assunto: str, mensagem_html: str, imagem_anexo_path: Optional[str] = None) -> Dict[str, Any]:
         """Simula envio para testes automatizados"""
         simular_falhas = os.getenv("TEST_SIMULATE_EMAIL_FAILURES", "false").lower() == "true"
         
@@ -178,10 +181,12 @@ class EmailService:
             logger.info(f"    Para: {destinatario}")
             logger.info(f"    Assunto: {assunto}")
             logger.info(f"    Tamanho da mensagem: {len(mensagem_html)} caracteres")
+            if imagem_anexo_path:
+                logger.info(f"    Imagem anexa: {os.path.basename(imagem_anexo_path)}")
         
         return {'sucesso': True}
     
-    def _enviar_desenvolvimento(self, destinatario: str, assunto: str, mensagem_html: str) -> Dict[str, Any]:
+    def _enviar_desenvolvimento(self, destinatario: str, assunto: str, mensagem_html: str, imagem_anexo_path: Optional[str] = None) -> Dict[str, Any]:
         """Log completo para desenvolvimento (não envia email real)"""
         separador = "=" * 60
         
@@ -193,6 +198,8 @@ class EmailService:
         print(f"Assunto:  {assunto}")
         print(f"Servidor: {self.smtp_server}:{self.smtp_port}")
         print(f"Horário:  {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}")
+        if imagem_anexo_path:
+            print(f"Imagem anexa: {os.path.basename(imagem_anexo_path)}")
         print(f"{separador}")
         print("CONTEÚDO HTML:")
         print(mensagem_html)
@@ -202,7 +209,7 @@ class EmailService:
         
         return {'sucesso': True}
     
-    def _enviar_producao(self, destinatario: str, assunto: str, mensagem_html: str) -> Dict[str, Any]:
+    def _enviar_producao(self, destinatario: str, assunto: str, mensagem_html: str, imagem_anexo_path: Optional[str] = None) -> Dict[str, Any]:
         """Envio real para produção"""
         try:
             msg = MIMEMultipart('related')
@@ -220,6 +227,18 @@ class EmailService:
                     msg.attach(logo)
             except FileNotFoundError: # pragma: no cover
                 logger.warning("Arquivo 'logo.png' não encontrado na pasta 'templates'. O email será enviado sem logo.") # pragma: no cover
+
+            # Anexar imagem do leilão, se houver
+            if imagem_anexo_path and os.path.exists(imagem_anexo_path):
+                try:
+                    with open(imagem_anexo_path, 'rb') as f:
+                        img_data = f.read()
+                        img_name = os.path.basename(imagem_anexo_path)
+                        mime_image = MIMEImage(img_data, name=img_name)
+                        mime_image.add_header('Content-ID', '<item_image>') # Usar um Content-ID específico
+                        msg.attach(mime_image)
+                except Exception as e: # pragma: no cover
+                    logger.error(f"Erro ao anexar imagem do leilão {imagem_anexo_path}: {e}")
 
             with smtplib.SMTP(self.smtp_server, self.smtp_port, timeout=30) as server:
                 server.starttls()

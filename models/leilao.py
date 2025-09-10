@@ -22,11 +22,12 @@ class Leilao(Base):
     data_inicio = Column(DateTime, nullable=False)
     data_fim = Column(DateTime, nullable=False)
     estado = Column(SQLEnum(EstadoLeilao), default=EstadoLeilao.INATIVO, nullable=False)
+    imagem_arquivo = Column(String, nullable=True)  # Novo campo para a imagem
 
     # Relacionamento com Lances (um leilão pode ter muitos lances)
     lances = relationship("Lance", back_populates="leilao", cascade="all, delete-orphan")
 
-    def __init__(self, nome: str, lance_minimo: float, data_inicio: datetime, data_fim: datetime):
+    def __init__(self, nome: str, lance_minimo: float, data_inicio: datetime, data_fim: datetime, imagem_arquivo: str = None):
         # Validação para garantir que a data final não seja anterior à inicial
         if data_fim <= data_inicio:
             raise ValueError("Data de término deve ser posterior à data de início")
@@ -35,6 +36,7 @@ class Leilao(Base):
         self.data_inicio = data_inicio
         self.data_fim = data_fim
         self.estado = EstadoLeilao.INATIVO
+        self.imagem_arquivo = imagem_arquivo
 
     # Método para abrir o leilão
     def abrir(self, agora: datetime):
@@ -52,10 +54,10 @@ class Leilao(Base):
         # Só pode finalizar se estiver ABERTO
         if self.estado != EstadoLeilao.ABERTO:
             raise ValueError("Leilão só pode ser finalizado se estiver ABERTO.")
-        # Só pode finalizar se já passou da data de término
-        if agora < self.data_fim:
-            raise ValueError("Leilão não pode ser finalizado antes da data de término.")
         
+        # Atualiza a data de término para o momento da finalização manual
+        self.data_fim = agora
+
         # Se não houver lances, leilão expira
         if not self.lances: # Verifica se não há lances
             self.estado = EstadoLeilao.EXPIRADO

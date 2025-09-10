@@ -5,6 +5,7 @@ from models.leilao import Leilao, EstadoLeilao
 from models.participante import Participante
 from models.lance import Lance
 from services.email_service import EmailService
+import os
 
 # Classe responsável por gerenciar todas as operações relacionadas a leilões e participantes.
 class GerenciadorLeiloes:
@@ -24,11 +25,20 @@ class GerenciadorLeiloes:
         self.db.refresh(participante)
         return participante
 
+    def listar_participantes(self) -> List[Participante]:
+        return self.db.query(Participante).all()
+
     def encontrar_leilao_por_id(self, leilao_id: int) -> Leilao:
         return self.db.query(Leilao).filter(Leilao.id == leilao_id).first()
 
     def encontrar_participante_por_cpf(self, cpf: str) -> Participante:
         return self.db.query(Participante).filter(Participante.cpf == cpf).first()
+
+    def encontrar_participante_por_id(self, participante_id: int) -> Participante:
+        return self.db.query(Participante).filter(Participante.id == participante_id).first()
+
+    def encontrar_participante_por_email(self, email: str) -> Participante:
+        return self.db.query(Participante).filter(Participante.email == email).first()
 
     def abrir_leilao(self, leilao_id: int, data_abertura: datetime):
         leilao = self.encontrar_leilao_por_id(leilao_id)
@@ -37,7 +47,7 @@ class GerenciadorLeiloes:
         leilao.abrir(data_abertura)
         self.db.commit()
 
-    def finalizar_leilao(self, leilao_id: int, data_finalizacao: datetime):
+    def finalizar_leilao(self, leilao_id: int, data_finalizacao: datetime, imagem_url: str = None):
         leilao = self.encontrar_leilao_por_id(leilao_id)
         if not leilao:
             raise ValueError("Leilão não encontrado")
@@ -49,7 +59,19 @@ class GerenciadorLeiloes:
         if leilao.estado == EstadoLeilao.FINALIZADO:
             try:
                 vencedor = leilao.identificar_vencedor().participante
-                email_service = EmailService()
+                from flask import url_for
+                email_service = EmailService(url_for_func=url_for)
+                
+                # Obter o caminho absoluto da imagem do leilão
+                imagem_path = None
+                if leilao.imagem_arquivo:
+                    # Assumindo que a pasta 'uploads' está dentro de 'static'
+                    # e que o diretório raiz da aplicação é acessível
+                    app_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+                    imagem_path = os.path.join(app_root, 'static', 'uploads', leilao.imagem_arquivo)
+                    if not os.path.exists(imagem_path):
+                        imagem_path = None # Se o arquivo não existir, não o inclua
+
                 email_service.enviar(
                     vencedor.email,
                     f"Parabéns! Você venceu o leilão '{leilao.nome}'",
@@ -58,8 +80,10 @@ class GerenciadorLeiloes:
                         "nome_vencedor": vencedor.nome,
                         "nome_item": leilao.nome,
                         "valor_lance": f"{leilao.maior_lance:.2f}",
-                        "ano": datetime.now().year
-                    }
+                        "ano": datetime.now().year,
+                        "imagem_url": imagem_url # Manter por enquanto, será substituído por cid
+                    },
+                    imagem_anexo_path=imagem_path
                 )
             except Exception as e:
                 # Mesmo que o e-mail falhe, o leilão já foi finalizado.
@@ -89,7 +113,9 @@ class GerenciadorLeiloes:
     def listar_leiloes(self, 
                       estado: EstadoLeilao = None, 
                       data_inicio: datetime = None, 
-                      data_fim: datetime = None) -> List[Leilao]:
+                      data_fim: datetime = None,
+                      page: int = 1,
+                      per_page: int = 10) -> List[Leilao]:
         query = self.db.query(Leilao)
         if data_inicio and data_fim and data_inicio > data_fim:
             raise ValueError("Data de início não pode ser maior que data de término")
@@ -99,22 +125,40 @@ class GerenciadorLeiloes:
             query = query.filter(Leilao.data_inicio >= data_inicio)
         if data_fim:
             query = query.filter(Leilao.data_fim <= data_fim)
-        return query.all()
+        
+        # Apply pagination
+        total_items = query.count()
+        offset = (page - 1) * per_page
+        items = query.offset(offset).limit(per_page).all()
+        
+        return {
+            'items': items,
+            'total': total_items,
+            'page': page,
+            'per_page': per_page,
+            'pages': (total_items + per_page - 1) // per_page  # Calculate total pages
+        }
 
     def editar_leilao(self, leilao_id: int, 
                      novo_nome: str = None, 
-                     novo_lance_minimo: float = None):
+                     novo_lance_minimo: float = None,
+                     nova_data_inicio: datetime = None,
+                     nova_data_fim: datetime = None,
+                     nova_imagem_arquivo: str = None):
         leilao = self.encontrar_leilao_por_id(leilao_id)
         if not leilao:
             raise ValueError("Leilão não encontrado")
-        
-        if leilao.estado != EstadoLeilao.INATIVO:
-            raise ValueError("Só é possível editar leilões INATIVOS")
 
         if novo_nome:
             leilao.nome = novo_nome
         if novo_lance_minimo:
             leilao.lance_minimo = novo_lance_minimo
+        if nova_data_inicio:
+            leilao.data_inicio = nova_data_inicio
+        if nova_data_fim:
+            leilao.data_fim = nova_data_fim
+        if nova_imagem_arquivo:
+            leilao.imagem_arquivo = nova_imagem_arquivo
         
         self.db.commit()
         self.db.refresh(leilao)
@@ -146,3 +190,65 @@ class GerenciadorLeiloes:
 
         self.db.delete(participante_db)
         self.db.commit()
+
+    def remover_participante_por_id(self, participante_id: int):
+        participante = self.encontrar_participante_por_id(participante_id)
+        if not participante:
+            raise ValueError("Participante não encontrado")
+
+        # Verifica se o participante tem lances
+        lances = self.db.query(Lance).filter(Lance.participante_id == participante.id).count()
+        if lances > 0:
+            raise ValueError("Participante não pode ser removido pois possui lances registrados")
+
+        self.db.delete(participante)
+        self.db.commit()
+
+    def editar_participante(self, participante_id: int, novos_dados: dict):
+        participante = self.encontrar_participante_por_id(participante_id)
+        if not participante:
+            raise ValueError("Participante não encontrado")
+
+        # Atualiza os campos com os novos dados, se fornecidos
+        if 'nome' in novos_dados:
+            participante.nome = novos_dados['nome']
+        if 'cpf' in novos_dados:
+            participante.cpf = participante._validar_cpf(novos_dados['cpf'])
+        if 'email' in novos_dados:
+            participante.email = participante._validar_email(novos_dados['email'])
+        if 'data_nascimento' in novos_dados:
+            participante.data_nascimento = novos_dados['data_nascimento']
+        if 'password' in novos_dados:
+            participante.set_password(novos_dados['password'])
+        if 'role' in novos_dados:
+            participante.role = novos_dados['role']
+        
+        self.db.commit()
+        self.db.refresh(participante)
+        return participante
+
+    def listar_lances_por_participante(self, participante_id: int) -> List[Lance]:
+        return self.db.query(Lance).filter(Lance.participante_id == participante_id).all()
+
+    def listar_todos_os_lances(self) -> List[Lance]:
+        return self.db.query(Lance).all()
+
+    def remover_lance(self, lance_id: int):
+        lance = self.db.query(Lance).filter(Lance.id == lance_id).first()
+        if not lance:
+            raise ValueError("Lance não encontrado")
+        
+        self.db.delete(lance)
+        self.db.commit()
+
+    def mudar_status_leilao(self, leilao_id: int, novo_status: str):
+        leilao = self.encontrar_leilao_por_id(leilao_id)
+        if not leilao:
+            raise ValueError("Leilão não encontrado")
+        
+        try:
+            novo_estado = EstadoLeilao[novo_status]
+            leilao.estado = novo_estado
+            self.db.commit()
+        except KeyError:
+            raise ValueError("Status inválido")

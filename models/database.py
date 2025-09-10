@@ -8,7 +8,7 @@ DATABASE_URL = "sqlite:///./leilao.db"
 # Cria o motor do banco de dados
 # connect_args={"check_same_thread": False} é necessário para SQLite com FastAPI/Uvicorn,
 # mas é uma boa prática para evitar problemas de concorrência em ambientes assíncronos.
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False}, pool_size=20, max_overflow=30)
 
 # Cria uma sessão de banco de dados
 # autocommit=False: não faz commit automaticamente após cada operação

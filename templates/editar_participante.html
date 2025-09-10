@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Editar Participante - {{ participante.nome }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h2>Editar Participante</h2>
+            </div>
+            <div class="card-body">
+                <form action="{{ url_for('editar_participante', participante_id=participante.id) }}" method="post">
+                    <div class="mb-3">
+                        <label for="nome" class="form-label">Nome Completo</label>
+                        <input type="text" class="form-control" id="nome" name="nome" value="{{ participante.nome }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="cpf" class="form-label">CPF</label>
+                        <input type="text" class="form-control" id="cpf" name="cpf" value="{{ participante.cpf }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" class="form-control" id="email" name="email" value="{{ participante.email }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="data_nascimento" class="form-label">Data de Nascimento</label>
+                        <input type="date" class="form-control" id="data_nascimento" name="data_nascimento" value="{{ participante.data_nascimento.strftime('%Y-%m-%d') }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Nova Senha (deixe em branco para não alterar)</label>
+                        <input type="password" class="form-control" id="password" name="password">
+                    </div>
+                    <div class="mb-3">
+                        <label for="role" class="form-label">Role</label>
+                        <select class="form-control" id="role" name="role">
+                            <option value="user" {% if participante.role == 'user' %}selected{% endif %}>User</option>
+                            <option value="admin" {% if participante.role == 'admin' %}selected{% endif %}>Admin</option>
+                            <option value="supervisor" {% if participante.role == 'supervisor' %}selected{% endif %}>Supervisor</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+                    <a href="{{ url_for('listar_participantes') }}" class="btn btn-secondary">Cancelar</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

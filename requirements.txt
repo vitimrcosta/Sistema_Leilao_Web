@@ -6,9 +6,13 @@ pytest-html
 pytest-metadata
 python-dotenv
 requests
-ruff
 setuptools
 wheel
 pytest-mock
 Jinja2
 pytest-bdd
+Flask>=2.3.0
+Flask-SocketIO
+SQLAlchemy>=2.0.0
+Werkzeug>=2.3.0
+APScheduler==3.10.4
