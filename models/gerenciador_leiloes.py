@@ -7,10 +7,48 @@ from models.lance import Lance
 from services.email_service import EmailService
 import os
 
+from sqlalchemy import func
+
 # Classe responsável por gerenciar todas as operações relacionadas a leilões e participantes.
 class GerenciadorLeiloes:
     def __init__(self, db: Session):
         self.db = db
+
+    def contar_leiloes_por_status(self):
+        from collections import Counter
+        counts = self.db.query(Leilao.estado, func.count(Leilao.id)).group_by(Leilao.estado).all()
+        # Convertendo a lista de tuplas para um dicionário de contagem
+        return {estado.name: count for estado, count in counts}
+
+    def contar_participantes_por_dia(self, dias=30):
+        from datetime import date, timedelta
+        data_limite = date.today() - timedelta(days=dias)
+        resultado = self.db.query(
+            func.date(Participante.data_criacao),
+            func.count(Participante.id)
+        ).filter(
+            Participante.data_criacao >= data_limite
+        ).group_by(
+            func.date(Participante.data_criacao)
+        ).order_by(
+            func.date(Participante.data_criacao)
+        ).all()
+        return {data: contagem for data, contagem in resultado}
+
+    def contar_lances_por_dia(self, dias=30):
+        from datetime import date, timedelta
+        data_limite = date.today() - timedelta(days=dias)
+        resultado = self.db.query(
+            func.date(Lance.data_hora),
+            func.count(Lance.id)
+        ).filter(
+            Lance.data_hora >= data_limite
+        ).group_by(
+            func.date(Lance.data_hora)
+        ).order_by(
+            func.date(Lance.data_hora)
+        ).all()
+        return {data: contagem for data, contagem in resultado}
 
     # Adiciona um novo leilão.
     def adicionar_leilao(self, leilao: Leilao):

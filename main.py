@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, session, g, flash
+from flask import Flask, render_template, request, redirect, url_for, session, g, flash, jsonify
 from flask_socketio import SocketIO, emit
 from functools import wraps
 from models.leilao import Leilao, EstadoLeilao
@@ -473,6 +473,45 @@ def perfil():
             db.close()
         return redirect(url_for('perfil'))
     return render_template('perfil.html')
+
+@app.route('/dashboard', endpoint='dashboard')
+@role_required('admin')
+def dashboard():
+    return render_template('dashboard.html')
+
+# --- API Endpoints para o Dashboard ---
+@app.route('/api/dados/leiloes')
+@role_required('admin')
+def dados_leiloes():
+    db = next(get_db())
+    try:
+        gerenciador = GerenciadorLeiloes(db)
+        dados = gerenciador.contar_leiloes_por_status()
+        return jsonify(dados)
+    finally:
+        db.close()
+
+@app.route('/api/dados/participantes')
+@role_required('admin')
+def dados_participantes():
+    db = next(get_db())
+    try:
+        gerenciador = GerenciadorLeiloes(db)
+        dados = gerenciador.contar_participantes_por_dia()
+        return jsonify(dados)
+    finally:
+        db.close()
+
+@app.route('/api/dados/lances')
+@role_required('admin')
+def dados_lances():
+    db = next(get_db())
+    try:
+        gerenciador = GerenciadorLeiloes(db)
+        dados = gerenciador.contar_lances_por_dia()
+        return jsonify(dados)
+    finally:
+        db.close()
 
 @app.route('/alterar_senha', methods=['POST'], endpoint='alterar_senha')
 def alterar_senha():

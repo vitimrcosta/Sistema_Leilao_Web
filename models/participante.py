@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime
+from sqlalchemy import Column, Integer, String, DateTime, func
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import re
@@ -16,6 +16,7 @@ class Participante(Base):
     data_nascimento = Column(DateTime, nullable=False)
     password_hash = Column(String(128), nullable=False)
     role = Column(String(20), nullable=False, default='user')
+    data_criacao = Column(DateTime, default=func.now())
     
     # Relacionamentos
     lances = relationship("Lance", back_populates="participante")
